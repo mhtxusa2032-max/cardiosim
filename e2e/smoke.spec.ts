@@ -52,7 +52,7 @@ test('equations deep link opens the requested entry and search stays usable', as
 test('equation highlight marks only the matching overview metric cards', async ({ page }) => {
   await page.goto('/equations?eq=stroke-volume');
   await page.getByRole('button', { name: 'Highlight in overview' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(page.locator('[data-metric-id]')).toHaveCount(6);
   await expect(page.locator('[data-metric-id="sv"]')).toHaveClass(/border-venous\/70/);
   await expect(page.locator('[data-metric-id="map"]')).toHaveClass(/opacity-65/);

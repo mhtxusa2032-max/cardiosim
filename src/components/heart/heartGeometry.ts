@@ -775,11 +775,15 @@ export function createPapillaryGeometry(
       Math.round(16 * factor),
       Math.round(16 * factor),
     );
-    // Apply position and simple deformation for muscle orientation
+    // Elongate along the muscle fiber direction, then move to its position.
+    geometry.scale(1, 2.1, 1);
+    const dir = new THREE.Vector3(...muscle.direction).normalize();
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    geometry.applyQuaternion(quat);
     const pos = new THREE.Vector3(...muscle.position);
     geometry.translate(pos.x, pos.y, pos.z);
-    // Slight elongation to reflect muscle fiber direction
-    // Note: geometry.scale is not valid for BufferGeometry; scaling is applied at the mesh level
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
     results.push(geometry);
   }
   return results;
@@ -794,16 +798,14 @@ export function createChordaeGeometry(
   const paths = CHORDAE_PATHS[valve];
   const results: THREE.BufferGeometry[] = [];
   for (const [from, to] of Object.values(paths)) {
-    const points = [
-      from,
-      to,
-    ];
-    const curve = new THREE.CatmullRomCurve3(
-      points.map((p) => new THREE.Vector3(...p)),
-      false,
-      'centripetal',
-      0.5,
-    );
+    const start = new THREE.Vector3(...from);
+    const end = new THREE.Vector3(...to);
+    // Add a curved midpoint so the chorda is a smooth strand, not a straight line.
+    const mid = start.clone().lerp(end, 0.5);
+    mid.z += 0.08;
+    mid.x += 0.04;
+    const points = [start, mid, end];
+    const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.5);
     const geo = new THREE.TubeGeometry(curve, Math.max(8, Math.round(20 * factor)), 0.008 * factor, 6, false);
     results.push(geo);
   }
@@ -825,14 +827,8 @@ export function createTrabeculaeGeometry(
       'centripetal',
       0.5,
     );
+    // Points are already in model space, so the tube needs no extra offset.
     const geo = new THREE.TubeGeometry(curve, 8, 0.015 * factor, 6, false);
-    // Position along the RV free wall
-    const avg = new THREE.Vector3(
-      (points[i][0] + points[i + 1][0]) / 2,
-      (points[i][1] + points[i + 1][1]) / 2,
-      (points[i][2] + points[i + 1][2]) / 2,
-    );
-    geo.translate(avg.x, avg.y, avg.z);
     results.push(geo);
   }
   return results;
@@ -853,13 +849,8 @@ export function createPectinateGeometry(
       'centripetal',
       0.5,
     );
+    // Points are already in model space, so the tube needs no extra offset.
     const geo = new THREE.TubeGeometry(curve, 8, 0.012 * factor, 4, false);
-    const avg = new THREE.Vector3(
-      (points[i][0] + points[i + 1][0]) / 2,
-      (points[i][1] + points[i + 1][1]) / 2,
-      (points[i][2] + points[i + 1][2]) / 2,
-    );
-    geo.translate(avg.x, avg.y, avg.z);
     results.push(geo);
   }
   return results;

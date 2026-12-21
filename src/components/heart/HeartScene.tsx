@@ -20,9 +20,13 @@ import {
   VESSEL_COLORS,
   VESSEL_TUBES,
   createChamberGeometry,
+  createChordaeGeometry,
   createCoronaryGeometry,
   createFlowCurves,
   createMyocardiumGeometry,
+  createPapillaryGeometry,
+  createPectinateGeometry,
+  createTrabeculaeGeometry,
   createMyocardiumTexture,
   segmentCount,
   tubeFromPoints,
@@ -181,6 +185,71 @@ function MyocardiumShell({
             opacity={cutaway ? 0.35 : 1}
             depthWrite={!cutaway}
           />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/* ─────────────────────────── Micro-anatomy ─────────────────────────── */
+
+/**
+ * Inner-wall detail shown in cutaway view: papillary muscles, chordae
+ * tendineae, trabeculae carneae, and pectinate muscles.
+ */
+function MicroAnatomy({ quality }: { quality: 'high' | 'medium' | 'low' }) {
+  const groups = useMemo(() => {
+    const papillary = [
+      ...createPapillaryGeometry('rv', quality),
+      ...createPapillaryGeometry('lv', quality),
+    ];
+    const chordae = [
+      ...createChordaeGeometry('tricuspid', quality),
+      ...createChordaeGeometry('mitral', quality),
+    ];
+    const ridges = [
+      ...createTrabeculaeGeometry('rv', quality),
+      ...createPectinateGeometry('ra', quality),
+      ...createPectinateGeometry('la', quality),
+    ];
+    return { papillary, chordae, ridges };
+  }, [quality]);
+
+  useEffect(
+    () => () => {
+      for (const geo of [...groups.papillary, ...groups.chordae, ...groups.ridges]) {
+        geo.dispose();
+      }
+    },
+    [groups],
+  );
+
+  return (
+    <group>
+      {groups.papillary.map((geo, i) => (
+        <mesh key={`papillary-${i}`} geometry={geo} renderOrder={24}>
+          <meshPhysicalMaterial
+            color="#b85e66"
+            roughness={0.46}
+            metalness={0.02}
+            clearcoat={0.25}
+          />
+        </mesh>
+      ))}
+      {groups.chordae.map((geo, i) => (
+        <mesh key={`chordae-${i}`} geometry={geo} renderOrder={25}>
+          <meshPhysicalMaterial
+            color="#e8d8cf"
+            roughness={0.5}
+            metalness={0.02}
+            transparent
+            opacity={0.85}
+          />
+        </mesh>
+      ))}
+      {groups.ridges.map((geo, i) => (
+        <mesh key={`ridge-${i}`} geometry={geo} renderOrder={23}>
+          <meshPhysicalMaterial color="#a9525a" roughness={0.52} metalness={0.02} />
         </mesh>
       ))}
     </group>
@@ -868,10 +937,7 @@ export function HeartScene({
           ))}
           {cutaway ? (
             <>
-              <mesh position={[0.08, -0.34, 0.48]} rotation={[0.08, -0.05, 0.14]}>
-                <capsuleGeometry args={[0.11, 1.1, 8, 18]} />
-                <meshPhysicalMaterial color="#b85e66" roughness={0.46} metalness={0.02} clearcoat={0.25} />
-              </mesh>
+              <MicroAnatomy quality={quality} />
               <mesh position={[0.02, 0.72, 0.02]} rotation={[0.1, 0.2, -0.35]}>
                 <boxGeometry args={[0.72, 0.34, 0.08]} />
                 <meshPhysicalMaterial color="#c47a7f" roughness={0.5} transparent opacity={0.8} />

@@ -15,7 +15,8 @@ function lsRead(): NotebookEntry[] {
     const raw = localStorage.getItem(FALLBACK_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as NotebookEntry[];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return [...parsed].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   } catch {
     return [];
   }
@@ -73,11 +74,12 @@ export const notebookDb = {
     try {
       const result = await withStore<NotebookEntry[]>('readonly', (store) => store.getAll());
       const sorted = [...result].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      // Sync a lightweight fallback copy so data survives if IDB later fails.
+      // If IDB is empty, use the localStorage fallback (for example after a
+      // blocked IDB write). Otherwise refresh the fallback copy.
       if (sorted.length === 0) {
-        const fallback = lsRead();
-        if (fallback.length > 0) return fallback;
+        return lsRead();
       }
+      lsWrite(sorted);
       return sorted;
     } catch {
       return lsRead();

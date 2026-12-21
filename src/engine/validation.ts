@@ -59,10 +59,24 @@ export function validateNumericalState(
   };
 }
 
-export function validateFlows(flows: NetworkFlows, gradientSigns: Partial<Record<ValveKey, number>>): string[] {
+export function validateFlows(
+  flows: NetworkFlows,
+  valveGradients: Partial<Record<ValveKey, number>>,
+): string[] {
   const issues: string[] = [];
-  for (const value of Object.values(flows)) {
-    if (!Number.isFinite(value)) issues.push('Non-finite flow in network');
+  for (const [key, value] of Object.entries(flows)) {
+    if (!Number.isFinite(value)) issues.push(`Non-finite flow in ${key}`);
+  }
+  for (const key of VALVE_KEYS) {
+    const gradient = valveGradients[key];
+    const flow = flows[key];
+    if (gradient === undefined || !Number.isFinite(gradient)) continue;
+    if (!Number.isFinite(flow)) continue;
+    // Valve flow must follow the pressure gradient: forward for a positive
+    // gradient, reverse (with regurgitation) for a negative one.
+    if ((gradient > 0.05 && flow < -0.25) || (gradient < -0.05 && flow > 0.25)) {
+      issues.push(`Valve flow opposes pressure gradient in ${key.toUpperCase()}`);
+    }
   }
   return issues;
 }

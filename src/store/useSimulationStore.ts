@@ -294,9 +294,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => {
 
     applyScenario: (scenarioId) => {
       const state = get();
-      if (state.scenarioId === scenarioId && state.fidelity === state.fidelity) {
-        // Re-applying the same scenario still rebuilds a clean steady state.
-      }
+      // Re-applying the same scenario still rebuilds a clean steady state.
       recordUndo();
       const params = scenarioParameters(scenarioId);
       engine = makeEngine(

@@ -61,6 +61,7 @@ import { computeConduction, computeEcg } from './electrical/ecg';
 import {
   buildModelWarnings,
   COMPARTMENT_KEYS,
+  validateFlows,
   validateNumericalState,
 } from './validation';
 import { HistoryBuffer } from './history';
@@ -457,8 +458,15 @@ export class CardiovascularEngine {
       this.totalVolume,
       yNew[BARO_INDEX],
     );
+    const flowIssues = validateFlows(post.flows, {
+      tricuspid: post.valveResults.tricuspid.gradient,
+      pulmonary: post.valveResults.pulmonary.gradient,
+      mitral: post.valveResults.mitral.gradient,
+      aortic: post.valveResults.aortic.gradient,
+    });
+    const issues = [...validation.issues, ...flowIssues];
 
-    if (!validation.valid) {
+    if (!validation.valid || issues.length > 0) {
       if (allowRetry && dt > 0.0006) {
         const half = dt / 2;
         const a = this.integrateStep(half, false);
@@ -466,7 +474,7 @@ export class CardiovascularEngine {
         if (a && b) return b;
       }
       this.rejectedSteps++;
-      this.lastIssues = validation.issues;
+      this.lastIssues = issues;
       return null;
     }
 
