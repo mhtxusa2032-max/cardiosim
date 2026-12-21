@@ -1,0 +1,255 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-canvas: #090d14;
+  --color-surface: #101722;
+  --color-card: #151e2b;
+  --color-card-2: #1a2433;
+  --color-ink: #f3f6fa;
+  --color-muted: #8996a8;
+  --color-faint: #5e6b7e;
+  --color-arterial: #f06469;
+  --color-venous: #5799e8;
+  --color-positive: #43c6a1;
+  --color-warning: #e8b45b;
+  --color-line: #263243;
+  --color-line-soft: #1c2736;
+  --color-violet: #9a8be8;
+
+  --font-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-card: 16px;
+
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -400px 0;
+    }
+    100% {
+      background-position: 400px 0;
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  button,
+  [role='button'],
+  a,
+  input,
+  select {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-venous);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(87, 153, 232, 0.35);
+    color: #fff;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #253246;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #36475f;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-surface {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+  }
+
+  .panel-surface {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line-soft);
+    border-radius: 12px;
+  }
+
+  .hairline {
+    border-color: var(--color-line);
+  }
+
+  .label-caps {
+    font-size: 10.5px;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .workstation-bg {
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(ellipse 70% 50% at 50% -10%, rgba(87, 153, 232, 0.07), transparent 70%),
+      linear-gradient(rgba(38, 50, 67, 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(38, 50, 67, 0.12) 1px, transparent 1px);
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .drag-none {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+/* High-contrast accessibility option */
+html[data-contrast='high'] {
+  --color-muted: #b8c4d4;
+  --color-faint: #93a1b5;
+  --color-line: #3b4b62;
+  --color-line-soft: #2c3b50;
+}
+
+html[data-contrast='high'] .text-muted {
+  color: #c5d0df;
+}
+
+/* Reduced motion: stop CSS animation and transitions. */
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Plotly dark theme polish */
+.js-plotly-plot .plotly .modebar {
+  opacity: 0.35 !important;
+  transition: opacity 0.2s ease;
+}
+.js-plotly-plot:hover .plotly .modebar {
+  opacity: 0.9 !important;
+}
+.js-plotly-plot .plotly .modebar-btn path {
+  fill: #8996a8 !important;
+}
+.js-plotly-plot .plotly .modebar-btn:hover path {
+  fill: #f3f6fa !important;
+}
+.js-plotly-plot .plotly .main-svg {
+  background: transparent !important;
+}
+.js-plotly-plot .plotly .hoverlayer .hovertext {
+  stroke: #263243 !important;
+}
+
+/* Range/tooltip helpers */
+[data-radix-popper-content-wrapper] {
+  z-index: 90 !important;
+}
+
+/* Print: hide app chrome for report pages */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
