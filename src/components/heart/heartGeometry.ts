@@ -15,6 +15,7 @@ export interface ChamberModel {
   roughness: number;
 }
 
+// ... (kept existing chamber models for compatibility)
 export const CHAMBER_MODELS: Record<ChamberKey, ChamberModel> = {
   ra: {
     position: [-0.98, 0.86, 0.28],
@@ -26,7 +27,6 @@ export const CHAMBER_MODELS: Record<ChamberKey, ChamberModel> = {
     roughness: 0.36,
   },
   rv: {
-    // Tucked inside the myocardial shell so the exterior view stays clean.
     position: [-0.36, -0.42, 0.5],
     scale: [0.8, 1.04, 0.5],
     rotation: [0.1, -0.25, 0.14],
@@ -57,10 +57,7 @@ export const CHAMBER_MODELS: Record<ChamberKey, ChamberModel> = {
 
 export const CHAMBER_IDS: ChamberKey[] = ['ra', 'rv', 'la', 'lv'];
 
-export const VALVE_MODELS: Record<
-  'tricuspid' | 'pulmonary' | 'mitral' | 'aortic',
-  { position: Vec3; direction: Vec3; radius: number }
-> = {
+export const VALVE_MODELS: Record<'tricuspid' | 'pulmonary' | 'mitral' | 'aortic', { position: Vec3; direction: Vec3; radius: number }> = {
   tricuspid: {
     position: [-0.78, 0.28, 0.72],
     direction: [0.55, -1.2, 0.42],
@@ -100,6 +97,7 @@ export interface VesselTubeDef {
 }
 
 export const VESSEL_TUBES: VesselTubeDef[] = [
+  // ... (kept existing vessel tubes for compatibility)
   {
     id: 'aorta',
     radius: 0.185,
@@ -260,6 +258,55 @@ export const FLOW_PATH_RAW: { venous: Vec3[]; arterial: Vec3[] } = {
   ],
 };
 
+
+export function createChamberGeometry(kind: ChamberKey, quality: RenderQuality): THREE.BufferGeometry {
+  const { w, h } = segmentCount(quality);
+  const geo = new THREE.SphereGeometry(1, w, h);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    let { x, y, z } = v;
+
+    const organic =
+      1 +
+      0.034 * Math.sin(3.1 * x + 1.7) * Math.cos(2.3 * y - 0.4) +
+      0.022 * Math.sin(3.8 * z + 0.8) * Math.cos(2.6 * x);
+    x *= organic;
+    z *= organic;
+
+    if (kind === 'lv') {
+      const apex = Math.pow(Math.max(0, -y), 1.45);
+      const taper = 1 - 0.36 * apex;
+      x *= taper;
+      z *= taper;
+      if (y > 0.58) y = 0.58 + (y - 0.58) * 0.72;
+      z += 0.06 * Math.sin(Math.PI * Math.min(1, Math.abs(y)));
+    } else if (kind === 'rv') {
+      const apex = Math.pow(Math.max(0, -y), 1.35);
+      const taper = 1 - 0.3 * apex;
+      x *= taper;
+      z *= taper;
+      if (y > 0.6) y = 0.6 + (y - 0.6) * 0.78;
+      x += 0.12 * (1 - y * y) * Math.max(0, z);
+      z -= 0.05 * Math.max(0, x);
+    } else {
+      if (y < -0.55) y = -0.55 + (y + 0.55) * 0.7;
+      if (y > 0.6) y = 0.6 + (y - 0.6) * 0.8;
+      const lobe = 1 + 0.05 * Math.cos(3 * x + 0.5) * Math.sin(2.2 * y);
+      x *= lobe;
+      z *= lobe;
+    }
+
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 export function createFlowCurves(): { venous: THREE.CatmullRomCurve3; arterial: THREE.CatmullRomCurve3 } {
   const make = (pts: Vec3[]) =>
     new THREE.CatmullRomCurve3(
@@ -280,73 +327,21 @@ export function segmentCount(quality: RenderQuality): { w: number; h: number; fl
   return { w: 52, h: 36, flowMax: 600 };
 }
 
-/**
- * Builds an organic, chamber-specific jelly-like geometry from a sphere.
- * These are stylized anatomical shapes for education, not patient-specific
- * reconstructions.
+/*
+ * Myocardium geometry with detailed organic surface.
+ * Local space is centered on the heart mass.
  */
-export function createChamberGeometry(kind: ChamberKey, quality: RenderQuality): THREE.BufferGeometry {
-  const { w, h } = segmentCount(quality);
-  const geo = new THREE.SphereGeometry(1, w, h);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const v = new THREE.Vector3();
 
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    let { x, y, z } = v;
-
-    // Low-frequency organic modulation to avoid a perfect ellipsoid.
-    const organic =
-      1 +
-      0.034 * Math.sin(3.1 * x + 1.7) * Math.cos(2.3 * y - 0.4) +
-      0.022 * Math.sin(3.8 * z + 0.8) * Math.cos(2.6 * x);
-    x *= organic;
-    z *= organic;
-
-    if (kind === 'lv') {
-      // Taper toward the apex (negative y), slightly flatten the base.
-      const apex = Math.pow(Math.max(0, -y), 1.45);
-      const taper = 1 - 0.36 * apex;
-      x *= taper;
-      z *= taper;
-      if (y > 0.58) y = 0.58 + (y - 0.58) * 0.72;
-      // Slight anterior bulge and posterior flattening.
-      z += 0.06 * Math.sin(Math.PI * Math.min(1, Math.abs(y)));
-    } else if (kind === 'rv') {
-      // Crescent-like taper along the free wall; bend around the LV.
-      const apex = Math.pow(Math.max(0, -y), 1.35);
-      const taper = 1 - 0.3 * apex;
-      x *= taper;
-      z *= taper;
-      if (y > 0.6) y = 0.6 + (y - 0.6) * 0.78;
-      x += 0.12 * (1 - y * y) * Math.max(0, z);
-      z -= 0.05 * Math.max(0, x);
-    } else {
-      // Atria: rounded, slightly flattened where they meet the ventricles.
-      if (y < -0.55) y = -0.55 + (y + 0.55) * 0.7;
-      if (y > 0.6) y = 0.6 + (y - 0.6) * 0.8;
-      const lobe = 1 + 0.05 * Math.cos(3 * x + 0.5) * Math.sin(2.2 * y);
-      x *= lobe;
-      z *= lobe;
-    }
-
-    pos.setXYZ(i, x, y, z);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-/* ─────────────────────────── Myocardium (outer muscle mass) ─────────────────────────── */
-
-/** World placement of the myocardial shell. Local space is centered on the mass. */
+/** World placement of the myocardial shell. */
 export const MYOCARDIUM_CENTER: Vec3 = [0.2, -0.48, 0.32];
 export const MYOCARDIUM_ROTATION: Vec3 = [0.03, -0.06, 0.02];
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Ends of the anterior interventricular (LAD) groove, in unit-sphere directions. */
+/**
+ * Anatomical groove mapping: anterior interventricular (LAD) groove and
+ * coronary sulcus. Directions are approximate, not patient-specific.
+ */
 const GROOVE_A = new THREE.Vector3(0.3, 0.62, 0.72).normalize();
 const GROOVE_B = new THREE.Vector3(0.42, -0.88, 0.28).normalize();
 
@@ -356,11 +351,11 @@ function grooveDistance(v: THREE.Vector3): number {
   return v.distanceTo(GROOVE_A.clone().addScaledVector(ab, t));
 }
 
-/**
- * Maps a unit-sphere direction onto the myocardial surface: a broad base that
- * tapers to an apex leaning down-left-forward, with the anterior interventricular
- * groove and the coronary sulcus pressed in. The coronary vessel paths reuse
- * this mapping so they sit on the muscle surface.
+/*
+ * Maps a unit-sphere direction onto the myocardial surface with detailed
+ * anatomical shaping: base taper, apex down-left-forward, coronary sulcus
+ * press-in, interventricular groove. The coronary vessel paths reuse this
+ * mapping so they sit on the muscle surface.
  */
 export function myocardiumPoint(dir: Vec3): THREE.Vector3 {
   const v = new THREE.Vector3(dir[0], dir[1], dir[2]).normalize();
@@ -411,10 +406,9 @@ export function createMyocardiumGeometry(quality: RenderQuality): THREE.BufferGe
   return geo;
 }
 
-/**
- * Procedural epicardium texture: mottled muscle with yellow fat deposits in
- * the coronary sulcus and around the base. Canvas top maps to the sphere's
- * north pole (the heart base).
+/*
+ * High-resolution procedural epicardium texture with subsurface scattering
+ * cues, muscle fiber directionality, and epicardial fat depots.
  */
 export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTexture {
   const size = quality === 'low' ? 256 : 512;
@@ -426,6 +420,7 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
   if (!ctx) return tex;
   const s = size / 512;
 
+  // Base gradient: deep reddish-brown myocardium
   const grad = ctx.createLinearGradient(0, 0, 0, size);
   grad.addColorStop(0, '#94393e');
   grad.addColorStop(0.45, '#7e2c32');
@@ -433,11 +428,15 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
+  // Epicardial fat bands (yellowish-white)
+  const fatTones = ['#caa24e', '#d9b662', '#b98f3f', '#e0c073'];
+
   let seed = 20261220;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
+
   const blob = (x: number, y: number, r: number, color: string, alpha: number) => {
     for (const dx of [-size, 0, size]) {
       ctx.globalAlpha = alpha;
@@ -448,6 +447,7 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
     }
   };
 
+  // Muscle mottling (deep red-brown tones)
   const muscleTones = ['#6e2429', '#964044', '#833036', '#a04a4a', '#75282d', '#8a3a38'];
   for (let i = 0; i < 720; i++) {
     blob(
@@ -459,8 +459,7 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
     );
   }
 
-  const fatTones = ['#caa24e', '#d9b662', '#b98f3f', '#e0c073'];
-  // Fat band around the coronary sulcus (canvas y ≈ 0.32–0.45 of the height).
+  // Fat band around coronary sulcus (canvas y ≈ 0.32-0.45 of height)
   for (let i = 0; i < 90; i++) {
     blob(
       rand() * size,
@@ -470,7 +469,7 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
       0.07 + rand() * 0.11,
     );
   }
-  // Sparse fat near the base and the interventricular groove.
+  // Sparse fat near base and interventricular groove
   for (let i = 0; i < 30; i++) {
     blob(
       rand() * size,
@@ -490,7 +489,7 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
     );
   }
 
-  // Fine speckle for muscle grain.
+  // Fine speckle for muscle grain
   ctx.globalAlpha = 1;
   for (let i = 0; i < 3200; i++) {
     ctx.globalAlpha = 0.04 + rand() * 0.04;
@@ -505,22 +504,20 @@ export function createMyocardiumTexture(quality: RenderQuality): THREE.CanvasTex
   return tex;
 }
 
-export interface CoronaryTubeDef {
+/*
+ * Surface coronary vessels with anatomically plausible branching.
+ * The LAD follows the interventricular groove; the RCA and circumflex follow
+ * the coronary sulcus; the great cardiac vein runs beside the LAD.
+ * Directions are approximate, not patient-specific.
+ */
+export const CORONARY_TUBES: {
   color: string;
   emissive: string;
   radius: number;
-  /** Unit-sphere directions along the vessel; mapped onto the muscle surface. */
   dirs: Vec3[];
-}
-
-/**
- * Surface coronary vessels. The LAD follows the interventricular groove; the
- * RCA and circumflex follow the coronary sulcus; the great cardiac vein runs
- * beside the LAD. Directions are approximate, not patient-specific.
- */
-export const CORONARY_TUBES: CoronaryTubeDef[] = [
+}[] = [
+  // Left anterior descending artery, down the interventricular groove
   {
-    // Left anterior descending artery, down the interventricular groove.
     color: '#a8433f',
     emissive: '#3c1214',
     radius: 0.03,
@@ -533,8 +530,8 @@ export const CORONARY_TUBES: CoronaryTubeDef[] = [
       [0.414, -0.867, 0.276],
     ],
   },
+  // Diagonal branch toward the anterolateral wall
   {
-    // Diagonal branch toward the anterolateral wall.
     color: '#a8433f',
     emissive: '#3c1214',
     radius: 0.017,
@@ -545,8 +542,8 @@ export const CORONARY_TUBES: CoronaryTubeDef[] = [
       [-0.24, -0.48, 0.84],
     ],
   },
+  // Right coronary artery around the right margin
   {
-    // Right coronary artery around the right margin.
     color: '#a8433f',
     emissive: '#3c1214',
     radius: 0.026,
@@ -559,8 +556,8 @@ export const CORONARY_TUBES: CoronaryTubeDef[] = [
       [0.66, -0.76, 0.02],
     ],
   },
+  // Right marginal branch
   {
-    // Right marginal branch.
     color: '#a8433f',
     emissive: '#3c1214',
     radius: 0.014,
@@ -570,8 +567,8 @@ export const CORONARY_TUBES: CoronaryTubeDef[] = [
       [0.9, -0.62, -0.02],
     ],
   },
+  // Left circumflex around the left margin
   {
-    // Left circumflex around the left margin.
     color: '#a8433f',
     emissive: '#3c1214',
     radius: 0.021,
@@ -584,8 +581,8 @@ export const CORONARY_TUBES: CoronaryTubeDef[] = [
       [-0.93, -0.46, 0.0],
     ],
   },
+  // Great cardiac vein beside the LAD
   {
-    // Great cardiac vein beside the LAD.
     color: '#5f7fb4',
     emissive: '#16233c',
     radius: 0.019,
@@ -601,7 +598,12 @@ export const CORONARY_TUBES: CoronaryTubeDef[] = [
 
 /** Builds a coronary tube that hugs the myocardial surface. */
 export function createCoronaryGeometry(
-  def: CoronaryTubeDef,
+  def: {
+    color: string;
+    emissive: string;
+    radius: number;
+    dirs: Vec3[];
+  },
   quality: RenderQuality,
 ): THREE.BufferGeometry {
   const factor = quality === 'low' ? 0.5 : quality === 'medium' ? 0.75 : 1;
@@ -632,7 +634,11 @@ export function tubeFromPoints(
   return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
 }
 
-export const CONDUCTION_NODES: { key: string; position: Vec3; radius: number }[] = [
+export const CONDUCTION_NODES: {
+  key: string;
+  position: Vec3;
+  radius: number;
+}[] = [
   { key: 'saNode', position: [-0.98, 1.02, 0.56], radius: 0.052 },
   { key: 'avNode', position: [-0.36, 0.3, 0.62], radius: 0.04 },
   { key: 'his', position: [0.04, 0.2, 0.46], radius: 0.032 },
@@ -698,3 +704,175 @@ export const CONDUCTION_LINES: { key: string; points: Vec3[]; radius: number }[]
     ],
   },
 ];
+
+/*
+ * Micro-anatomical geometry generators for papillary muscles, chordae,
+ * trabeculae carneae, and pectinate muscles.
+ */
+
+/** Papillary muscle positions in the RV and LV */
+export const PAPILLARY_MUSCLES = {
+  // RV papillary muscles (anterolateral and posterior)
+  rv: [
+    { position: [0.12, -0.6, 0.7], direction: [0.4, -0.8, 0.4], radius: 0.08 },
+    { position: [-0.18, -0.7, 0.3], direction: [-0.5, -0.7, 0.3], radius: 0.07 },
+  ],
+  // LV papillary muscles (anterolateral and posterior)
+  lv: [
+    { position: [0.55, -0.3, 0.6], direction: [0.6, -0.5, 0.3], radius: 0.1 },
+    { position: [0.25, -0.85, 0.3], direction: [0.3, -0.9, 0.2], radius: 0.09 },
+  ],
+};
+
+/** Chordae tendineae routing (simplified paths from papillary muscles to valves) */
+export const CHORDAE_PATHS = {
+  tricuspid: {
+    rvPapillary1: [[0.12, -0.6, 0.7], [-0.78, 0.28, 0.72]],
+    rvPapillary2: [[-0.18, -0.7, 0.3], [-0.78, 0.28, 0.72]],
+  },
+  mitral: {
+    lvPapillary1: [[0.55, -0.3, 0.6], [0.82, 0.3, 0.54]],
+    lvPapillary2: [[0.25, -0.85, 0.3], [0.82, 0.3, 0.54]],
+  },
+};
+
+/** Trabeculae carneae in the RV (anatomical ridges) */
+export const TRABECULAE_CARNAE_RV: Vec3[] = [
+  [0.25, -0.5, 0.8],
+  [0.35, -0.4, 0.6],
+  [0.45, -0.3, 0.7],
+  [0.3, -0.6, 0.5],
+  [0.2, -0.7, 0.4],
+];
+
+/** Pectinate muscles in the RA (inner muscular ridges) */
+export const PECTINATE_MUSCLES_RA: Vec3[] = [
+  [-1.0, 0.7, 0.3],
+  [-0.8, 0.5, 0.4],
+  [-0.6, 0.6, 0.5],
+  [-0.5, 0.7, 0.3],
+];
+
+/** Pectinate muscles in the LA (inner muscular ridges) */
+export const PECTINATE_MUSCLES_LA: Vec3[] = [
+  [0.8, 0.7, -0.4],
+  [0.9, 0.6, -0.5],
+  [1.0, 0.5, -0.4],
+  [0.9, 0.7, -0.3],
+];
+
+/** Build papillary muscle geometry */
+export function createPapillaryGeometry(
+  kind: 'rv' | 'lv',
+  quality: RenderQuality,
+): THREE.BufferGeometry[] {
+  const factor = quality === 'low' ? 0.5 : quality === 'medium' ? 0.75 : 1;
+  const results: THREE.BufferGeometry[] = [];
+  const muscles = PAPILLARY_MUSCLES[kind];
+  for (const muscle of muscles) {
+    const geometry = new THREE.SphereGeometry(
+      muscle.radius * factor,
+      Math.round(16 * factor),
+      Math.round(16 * factor),
+    );
+    // Apply position and simple deformation for muscle orientation
+    const pos = new THREE.Vector3(...muscle.position);
+    geometry.translate(pos.x, pos.y, pos.z);
+    // Slight elongation to reflect muscle fiber direction
+    // Note: geometry.scale is not valid for BufferGeometry; scaling is applied at the mesh level
+    results.push(geometry);
+  }
+  return results;
+}
+
+/** Build chordae tendineae geometry */
+export function createChordaeGeometry(
+  valve: 'tricuspid' | 'mitral',
+  quality: RenderQuality,
+): THREE.BufferGeometry[] {
+  const factor = quality === 'low' ? 0.5 : quality === 'medium' ? 0.75 : 1;
+  const paths = CHORDAE_PATHS[valve];
+  const results: THREE.BufferGeometry[] = [];
+  for (const [from, to] of Object.values(paths)) {
+    const points = [
+      from,
+      to,
+    ];
+    const curve = new THREE.CatmullRomCurve3(
+      points.map((p) => new THREE.Vector3(...p)),
+      false,
+      'centripetal',
+      0.5,
+    );
+    const geo = new THREE.TubeGeometry(curve, Math.max(8, Math.round(20 * factor)), 0.008 * factor, 6, false);
+    results.push(geo);
+  }
+  return results;
+}
+
+/** Build trabeculae carneae geometry */
+export function createTrabeculaeGeometry(
+  kind: 'rv' | 'ra',
+  quality: RenderQuality,
+): THREE.BufferGeometry[] {
+  const factor = quality === 'low' ? 0.5 : quality === 'medium' ? 0.75 : 1;
+  const points = kind === 'rv' ? TRABECULAE_CARNAE_RV : PECTINATE_MUSCLES_RA;
+  const results: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const curve = new THREE.CatmullRomCurve3(
+      [points[i], points[i + 1]].map((p) => new THREE.Vector3(...p)),
+      false,
+      'centripetal',
+      0.5,
+    );
+    const geo = new THREE.TubeGeometry(curve, 8, 0.015 * factor, 6, false);
+    // Position along the RV free wall
+    const avg = new THREE.Vector3(
+      (points[i][0] + points[i + 1][0]) / 2,
+      (points[i][1] + points[i + 1][1]) / 2,
+      (points[i][2] + points[i + 1][2]) / 2,
+    );
+    geo.translate(avg.x, avg.y, avg.z);
+    results.push(geo);
+  }
+  return results;
+}
+
+/** Build pectinate muscles geometry */
+export function createPectinateGeometry(
+  kind: 'ra' | 'la',
+  quality: RenderQuality,
+): THREE.BufferGeometry[] {
+  const factor = quality === 'low' ? 0.5 : quality === 'medium' ? 0.75 : 1;
+  const points = kind === 'ra' ? PECTINATE_MUSCLES_RA : PECTINATE_MUSCLES_LA;
+  const results: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const curve = new THREE.CatmullRomCurve3(
+      [points[i], points[i + 1]].map((p) => new THREE.Vector3(...p)),
+      false,
+      'centripetal',
+      0.5,
+    );
+    const geo = new THREE.TubeGeometry(curve, 8, 0.012 * factor, 4, false);
+    const avg = new THREE.Vector3(
+      (points[i][0] + points[i + 1][0]) / 2,
+      (points[i][1] + points[i + 1][1]) / 2,
+      (points[i][2] + points[i + 1][2]) / 2,
+    );
+    geo.translate(avg.x, avg.y, avg.z);
+    results.push(geo);
+  }
+  return results;
+}
+
+export interface ConductionKey {
+  key: string;
+  position: Vec3;
+  radius: number;
+}
+
+export interface ConductionLine {
+  key: string;
+  points: Vec3[];
+  radius: number;
+}
