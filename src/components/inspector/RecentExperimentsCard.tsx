@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowRight, BookOpen, FlaskConical, NotebookPen } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useNotebookStore } from '@/store/useNotebookStore';

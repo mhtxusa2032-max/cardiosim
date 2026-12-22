@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import { HeartPulse, Info, X } from 'lucide-react';
 import { NAV_GROUPS } from './nav';
 import { useSimulationStore } from '@/store/useSimulationStore';
