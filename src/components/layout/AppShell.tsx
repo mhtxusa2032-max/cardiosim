@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useOutlet } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useOutlet } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { Sidebar } from './Sidebar';
@@ -9,11 +9,16 @@ import { Toaster } from './Toaster';
 import { useSimulationLoop } from '@/hooks/useSimulationLoop';
 import { useNotebookStore } from '@/store/useNotebookStore';
 import { applySettingsToDocument, useSettingsStore } from '@/store/useSettingsStore';
+import { useSimulationStore } from '@/store/useSimulationStore';
+import { toast } from '@/store/useToastStore';
+import { readShareStateFromSearch, shareScenarioName } from '@/utils/shareState';
 
 export function AppShell() {
   useSimulationLoop();
   const location = useLocation();
+  const navigate = useNavigate();
   const outlet = useOutlet();
+  const consumedShareRef = useRef(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const notebookLoaded = useNotebookStore((s) => s.loaded);
@@ -27,6 +32,24 @@ export function AppShell() {
   useEffect(() => {
     if (!notebookLoaded) void loadNotebook();
   }, [notebookLoaded, loadNotebook]);
+
+  // Apply a shared state link once, then remove the token from the address bar.
+  useEffect(() => {
+    if (consumedShareRef.current) return;
+    consumedShareRef.current = true;
+    const { found, config, remainingSearch } = readShareStateFromSearch(location.search);
+    if (!found) return;
+    navigate(
+      { pathname: location.pathname, search: remainingSearch, hash: location.hash },
+      { replace: true },
+    );
+    if (!config) {
+      toast.error('This shared state link is not valid. The simulation stays at its current state.');
+      return;
+    }
+    useSimulationStore.getState().loadConfiguration(config, { silent: true });
+    toast.success(`Shared state loaded: ${shareScenarioName(config.scenarioId)}.`);
+  }, [location.hash, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     applySettingsToDocument(useSettingsStore.getState());

@@ -3,12 +3,7 @@ import { runSteadyAnalysis } from '@/engine/analysis';
 import type { ExperimentRunResult } from '@/data/experiments';
 import type { EngineConfigSnapshot, EntryDelta, NotebookEntry } from '@/types/notebook';
 import { formatDateTime, uid } from '@/utils/format';
-
-export function modelLabel(fidelity: ModelFidelity): string {
-  return fidelity === 'coupled'
-    ? 'Level 2 · Coupled four-chamber 0D model · RK4'
-    : 'Level 1 · Lumped 0D model · RK4';
-}
+import { modelLabel } from '@/utils/modelLabel';
 
 const GENERAL_LIMITATION =
   'CardioSim is an educational 0D model. Outputs are simulated, not measured. Do not use them for diagnosis or treatment decisions.';

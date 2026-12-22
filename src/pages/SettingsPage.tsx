@@ -41,6 +41,7 @@ import { useSimulationStore } from '@/store/useSimulationStore';
 import { useNotebookStore } from '@/store/useNotebookStore';
 import { toast } from '@/store/useToastStore';
 import { useDocumentTitle } from '@/hooks/useSimulationHistory';
+import { ImportNotebookButton } from '@/components/notebook/ImportNotebookButton';
 import { downloadJson } from '@/utils/download';
 import { formatDate } from '@/utils/format';
 
@@ -388,6 +389,12 @@ export function SettingsPage() {
               <Download className="size-3.5" />
               Export all records as JSON
             </Button>
+            <ImportNotebookButton
+              variant="secondary"
+              size="sm"
+              className="h-8 text-[11.5px]"
+              label="Import records from JSON"
+            />
             <Button
               variant="destructive"
               size="sm"

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useLocation } from 'react-router';
 import {
   Clock,
@@ -7,6 +8,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Share2,
   Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useSimulationStore } from '@/store/useSimulationStore';
 import { SCENARIOS } from '@/data/scenarios';
 import type { ModelFidelity } from '@/engine/types';
+import { ShareStateDialog } from './ShareStateDialog';
 import { findNavLabel } from './nav';
 import { formatSimTime } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -186,6 +189,25 @@ function HistoryControls() {
   );
 }
 
+function ShareButton({ onOpenShare }: { onOpenShare: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onOpenShare}
+          aria-label="Share current state"
+          className="size-9"
+        >
+          <Share2 className="size-3.5" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>Copy a link that restores this scenario and its inputs</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function SaveButton({ onSaveState, iconOnly = false }: { onSaveState: () => void; iconOnly?: boolean }) {
   return (
     <Tooltip>
@@ -215,69 +237,75 @@ export function TopToolbar({
 }) {
   const location = useLocation();
   const pageLabel = findNavLabel(location.pathname);
+  const [shareOpen, setShareOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-[#0A1019]/95 backdrop-blur-md">
-      {/* Desktop toolbar */}
-      <div className="hidden h-[60px] items-center gap-2 px-4 lg:flex xl:px-5">
-        <div className="hidden min-w-0 items-baseline gap-2 2xl:flex">
-          <span className="text-[13px] font-semibold text-ink">{pageLabel}</span>
-          <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-faint">
-            Shared simulation
-          </span>
-        </div>
-        <div className={cn('flex items-center gap-1.5', '2xl:ml-3')}>
-          <TransportControls />
-          <SpeedSelect />
-          <TimeReadout />
-        </div>
-        <div className="mx-0.5 h-5 w-px bg-line" />
-        <div className="flex items-center gap-1.5">
-          <FidelitySelect />
-          <ScenarioSelect />
-        </div>
-        <div className="ml-auto flex items-center gap-1">
-          <HistoryControls />
-          <div className="mx-1 h-5 w-px bg-line" />
-          <SaveButton onSaveState={onOpenSave} />
-        </div>
-      </div>
-
-      {/* Mobile / tablet toolbar */}
-      <div className="lg:hidden">
-        <div className="flex h-14 items-center gap-2 px-3">
-          <button
-            type="button"
-            onClick={onOpenMenu}
-            aria-label="Open navigation"
-            className="inline-flex size-9 items-center justify-center rounded-lg border border-line bg-card-2 text-muted transition-colors hover:text-ink"
-          >
-            <Menu className="size-4" />
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="flex size-7 items-center justify-center rounded-lg border border-arterial/25 bg-[#1c1218] text-arterial">
-              <Play className="size-3 rotate-0 fill-current" />
-            </div>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold tracking-[-0.02em]">CardioSim</div>
-              <div className="text-[10px] text-faint">{pageLabel}</div>
-            </div>
+    <>
+      <header className="sticky top-0 z-40 border-b border-line bg-[#0A1019]/95 backdrop-blur-md">
+        {/* Desktop toolbar */}
+        <div className="hidden h-[60px] items-center gap-2 px-4 lg:flex xl:px-5">
+          <div className="hidden min-w-0 items-baseline gap-2 2xl:flex">
+            <span className="text-[13px] font-semibold text-ink">{pageLabel}</span>
+            <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-faint">
+              Shared simulation
+            </span>
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <TransportControls compact />
-            <SaveButton onSaveState={onOpenSave} iconOnly />
+          <div className={cn('flex items-center gap-1.5', '2xl:ml-3')}>
+            <TransportControls />
+            <SpeedSelect />
+            <TimeReadout />
           </div>
-        </div>
-        <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto border-t border-line-soft px-3 py-2">
-          <SpeedSelect className="shrink-0" />
-          <TimeReadout className="shrink-0" />
-          <FidelitySelect className="shrink-0" />
-          <ScenarioSelect className="shrink-0" />
-          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          <div className="mx-0.5 h-5 w-px bg-line" />
+          <div className="flex items-center gap-1.5">
+            <FidelitySelect />
+            <ScenarioSelect />
+          </div>
+          <div className="ml-auto flex items-center gap-1">
             <HistoryControls />
+            <div className="mx-1 h-5 w-px bg-line" />
+            <ShareButton onOpenShare={() => setShareOpen(true)} />
+            <SaveButton onSaveState={onOpenSave} />
           </div>
         </div>
-      </div>
-    </header>
+
+        {/* Mobile / tablet toolbar */}
+        <div className="lg:hidden">
+          <div className="flex h-14 items-center gap-2 px-3">
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              aria-label="Open navigation"
+              className="inline-flex size-9 items-center justify-center rounded-lg border border-line bg-card-2 text-muted transition-colors hover:text-ink"
+            >
+              <Menu className="size-4" />
+            </button>
+            <div className="flex items-center gap-2">
+              <div className="flex size-7 items-center justify-center rounded-lg border border-arterial/25 bg-[#1c1218] text-arterial">
+                <Play className="size-3 rotate-0 fill-current" />
+              </div>
+              <div className="leading-tight">
+                <div className="text-sm font-semibold tracking-[-0.02em]">CardioSim</div>
+                <div className="text-[10px] text-faint">{pageLabel}</div>
+              </div>
+            </div>
+            <div className="ml-auto flex items-center gap-1.5">
+              <TransportControls compact />
+              <SaveButton onSaveState={onOpenSave} iconOnly />
+            </div>
+          </div>
+          <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto border-t border-line-soft px-3 py-2">
+            <SpeedSelect className="shrink-0" />
+            <TimeReadout className="shrink-0" />
+            <FidelitySelect className="shrink-0" />
+            <ScenarioSelect className="shrink-0" />
+            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <HistoryControls />
+              <ShareButton onOpenShare={() => setShareOpen(true)} />
+            </div>
+          </div>
+        </div>
+      </header>
+      <ShareStateDialog open={shareOpen} onOpenChange={setShareOpen} />
+    </>
   );
 }

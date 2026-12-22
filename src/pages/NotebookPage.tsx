@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { ImportNotebookButton } from '@/components/notebook/ImportNotebookButton';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -1068,7 +1069,8 @@ export function NotebookPage() {
       <PageHeader
         title="Research Notebook"
         badge={<Badge variant="violet">Local reproducible records</Badge>}
-        description="Saved experiments and states live in your browser (IndexedDB with a local fallback). Each record keeps its exact configuration, computed outputs, and aligned waveform, so you can restore or export it at any time."
+        description="Saved experiments and states live in your browser (IndexedDB with a local fallback). Each record keeps its exact configuration, computed outputs, and aligned waveform, so you can restore or export it at any time. Import a JSON export to move records between browsers."
+        actions={<ImportNotebookButton variant="secondary" size="sm" className="h-9" />}
       />
 
       {error ? (

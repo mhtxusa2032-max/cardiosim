@@ -13,11 +13,28 @@ interface NotebookState {
   update: (id: string, patch: Partial<NotebookEntry>) => Promise<void>;
   remove: (id: string) => Promise<void>;
   duplicate: (id: string) => Promise<NotebookEntry | null>;
+  importEntries: (
+    entries: NotebookEntry[],
+  ) => Promise<{ added: number; copied: number; skipped: number }>;
   clearAll: () => Promise<void>;
 }
 
 function sortEntries(entries: NotebookEntry[]): NotebookEntry[] {
   return [...entries].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+function stableValue(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(stableValue).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableValue(record[key])}`).join(',')}}`;
+}
+
+function entryFingerprint(entry: NotebookEntry): string {
+  return stableValue(entry);
 }
 
 export const useNotebookStore = create<NotebookState>((set, get) => ({
@@ -88,6 +105,55 @@ export const useNotebookStore = create<NotebookState>((set, get) => ({
     };
     await get().add(copy);
     return copy;
+  },
+
+  importEntries: async (entries) => {
+    if (!get().loaded) await get().load();
+    const existing = get().entries;
+    const knownIds = new Set(existing.map((e) => e.id));
+    const knownContent = new Set(existing.map(entryFingerprint));
+    const fresh: NotebookEntry[] = [];
+    let added = 0;
+    let copied = 0;
+    let skipped = 0;
+    for (const entry of entries) {
+      const fingerprint = entryFingerprint(entry);
+      if (!knownIds.has(entry.id)) {
+        fresh.push(entry);
+        knownIds.add(entry.id);
+        knownContent.add(fingerprint);
+        added += 1;
+        continue;
+      }
+      if (knownContent.has(fingerprint)) {
+        skipped += 1;
+        continue;
+      }
+      // Same ID but different content (for example an edited record sent back).
+      // Keep both versions so neither local edits nor the incoming version are lost.
+      let newId = uid('note');
+      while (knownIds.has(newId)) newId = uid('note');
+      const copy: NotebookEntry = {
+        ...structuredClone(entry),
+        id: newId,
+        title: `${entry.title} (imported)`,
+      };
+      fresh.push(copy);
+      knownIds.add(newId);
+      knownContent.add(fingerprint);
+      copied += 1;
+    }
+    if (fresh.length > 0) {
+      try {
+        await notebookDb.putMany(fresh);
+        set({ entries: sortEntries([...fresh, ...get().entries]), error: null });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not import notebook records.';
+        set({ error: message });
+        throw new Error(message);
+      }
+    }
+    return { added, copied, skipped };
   },
 
   clearAll: async () => {
